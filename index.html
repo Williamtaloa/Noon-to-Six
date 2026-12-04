@@ -139,6 +139,8 @@ fieldset{border:0;margin:0;padding:0}
 .seg input:checked+span{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 .seg input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
 .err{color:var(--crit);font-size:14px;font-weight:600}
+.picks{display:grid;gap:12px}
+.picks .field{gap:6px}
 
 .scale{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--good) 0 33.3%,var(--warn) 33.3% 66.6%,var(--crit) 66.6% 100%);margin:18px 0 4px}
 .scale i{position:absolute;top:-7px;width:4px;height:26px;background:var(--ink);border-radius:2px;transform:translateX(-50%);box-shadow:0 0 0 2px var(--panel)}
@@ -224,6 +226,10 @@ details p{margin-top:8px;font-size:15px;max-width:65ch}
           <fieldset class="field wide"><legend>Leave out of my meals</legend>
             <div class="seg" id="avoid"></div>
           </fieldset>
+          <fieldset class="field wide"><legend>Meals come from</legend>
+            <div class="seg"><label><input type="radio" name="source" value="recipes" id="src-recipes"><span>The set recipes</span></label><label><input type="radio" name="source" value="picks" id="src-picks"><span>Foods I pick</span></label></div>
+          </fieldset>
+          <div class="field wide picks" id="picks" hidden></div>
           <p class="err wide field" id="err" hidden></p>
         </form>
       </div>
@@ -334,6 +340,43 @@ const MEALS=[
  {id:'steak-chips',slot:2,name:'Rump steak, oven chips and salad',tags:['redmeat'],items:[['rump',230,'p'],['potato',280,'e'],['oil',10,'e'],['avocado',50,'e'],['leaves',80,'v'],['tomato',120,'v'],['cucumber',80,'v']],how:'Cut the potatoes into chips, toss in the oil, bake at 220°C for 30 minutes. Sear the steak, rest it, serve with dressed salad and sliced avocado.'},
  {id:'tofu-curry',slot:2,name:'Tofu, lentil and spinach curry',tags:[],items:[['tofu',320,'p'],['lentils',200,'e'],['brownrice',120,'e'],['oil',5,'e'],['tintomato',200,'v'],['cauli',150,'v'],['spinach',100,'v']],how:'Fry curry powder, garlic and ginger in the oil, add tomatoes, cauliflower and lentils, simmer 15 minutes. Add cubed tofu and spinach. Serve on rice.'}
 ];
+// Which "leave out" choice each food belongs to.
+const FOODTAG={salmon:'fish',smsalmon:'fish',barra:'fish',prawns:'fish',tuna:'fish',beefmince:'redmeat',rump:'redmeat',lamb:'redmeat',pork:'pork',yoghurt:'dairy',cottage:'dairy',feta:'dairy',whey:'dairy',eggs:'eggs'};
+// Build-your-own meals: foods by category, base grams, cooking hints.
+const CATS=[['p','Protein',['chicken','beefmince','turkeymince','rump','lamb','pork','salmon','smsalmon','barra','prawns','tuna','eggs','yoghurt','cottage','tofu']],
+ ['c','Carbohydrates',['brownrice','pasta','quinoa','oats','bread','wrap','potato','sweetpotato','chickpeas','lentils','blackbeans']],
+ ['f','Fats',['oil','avocado','almonds','feta']],
+ ['v','Vegetables',['leaves','spinach','broccoli','beans','tomato','cucumber','capsicum','zucchini','mushrooms','carrot','cauli','stirfry','tintomato']],
+ ['fr','Fruit',['berries','banana','apple','orange']]];
+const ALLPICKS=CATS.flatMap(c=>c[2]);
+const BASE={eggs:156,yoghurt:350,cottage:300,tofu:320,oats:45,bread:80,wrap:90,potato:300,sweetpotato:250,lentils:200,oil:5,avocado:30,almonds:15,feta:25,tintomato:200,banana:100,orange:130};
+// Eggs, yoghurt and cottage cheese are paired with a second protein, as the set recipes do.
+const LIGHT={eggs:104,yoghurt:200,cottage:200};
+const HOW={chicken:'Pan-fry the chicken, sliced, with garlic and paprika',beefmince:'Brown the mince with cumin and paprika',turkeymince:'Brown the mince with cumin and paprika',rump:'Sear the steak 3 to 4 minutes a side and rest it',lamb:'Grill the lamb 3 to 4 minutes a side and rest it',pork:'Pan-fry the pork 4 minutes a side and rest it',salmon:'Bake the salmon at 200°C for 12 minutes with lemon',barra:'Bake the fish at 200°C for 12 minutes with lemon',smsalmon:'The smoked salmon needs no cooking',prawns:'Fry the prawns 2 minutes a side with garlic',tuna:'Drain the tuna and season it with pepper and lemon',eggs:'Scramble, poach or fry the eggs',yoghurt:'Yoghurt straight from the tub',cottage:'Cottage cheese straight from the tub',tofu:'Cube the tofu and fry it hot with soy sauce',
+ brownrice:'Cook the rice',pasta:'Boil the pasta',quinoa:'Cook the quinoa',oats:'Oats on top, raw or soaked',bread:'Toast the bread',wrap:'Roll everything into the wraps',potato:'Microwave the potatoes 8 to 10 minutes or roast them',sweetpotato:'Microwave or roast the sweet potato',chickpeas:'Rinse the chickpeas and warm them through',lentils:'Rinse the lentils and warm them through',blackbeans:'Rinse the beans and warm them through'};
+const RAWVEG=['leaves','cucumber','tomato','capsicum'];
+const SHORT={chicken:'chicken',beefmince:'beef mince',turkeymince:'turkey mince',rump:'rump steak',lamb:'lamb steak',pork:'pork loin',salmon:'salmon',smsalmon:'smoked salmon',barra:'barramundi',prawns:'prawns',tuna:'tuna',eggs:'eggs',yoghurt:'Greek yoghurt',cottage:'cottage cheese',tofu:'tofu',brownrice:'brown rice',pasta:'wholemeal pasta',quinoa:'quinoa',oats:'oats',bread:'wholegrain toast',wrap:'wraps',potato:'potatoes',sweetpotato:'sweet potato',chickpeas:'chickpeas',lentils:'lentils',blackbeans:'black beans',leaves:'salad leaves',stirfry:'stir-fry veg',tintomato:'tomato sauce',cauli:'cauliflower'};
+const shortN=k=>SHORT[k]||FOODS[k].n.replace(/,.*$/,'').toLowerCase();
+function pickMeal(slot,i,pr){
+  const avoid=pr.avoid||[],picked=pr.picks||ALLPICKS;
+  const opts=role=>{const all=CATS.find(c=>c[0]===role)[2].filter(k=>!avoid.includes(FOODTAG[k])&&!(slot===2&&k==='oats'));
+    const sel=all.filter(k=>picked.includes(k));return sel.length?sel:all};
+  const P=opts('p'),C=opts('c'),F=opts('f'),V=opts('v'),FR=opts('fr');
+  const at=(a,n)=>a[((n%a.length)+a.length)%a.length];
+  const p=at(P,i),c=at(C,i+Math.floor(i/P.length)),f=at(F,i+Math.floor(i/C.length));
+  const v1=at(V,i*2+Math.floor(i/V.length));let v2=at(V,i*2+1+Math.floor(i/V.length));if(v2===v1)v2=at(V,i*2+2);
+  const heavy=P.filter(k=>!LIGHT[k]);const q=LIGHT[p]&&heavy.length?at(heavy,i):null;
+  const items=[[p,q?LIGHT[p]:(BASE[p]||220),'p']];if(q)items.push([q,150,'p']);
+  items.push([c,Math.round((BASE[c]||150)*(slot===2?1.4:1)/5)*5,'e'],[f,BASE[f]||5,'e']);if(f!=='oil')items.push(['oil',5,'e']);items.push([v1,BASE[v1]||150,'v']);
+  if(v2!==v1)items.push([v2,100,'v']);
+  const fr=slot===1?at(FR,i):null;if(fr)items.push([fr,BASE[fr]||150,'v']);
+  const raw=RAWVEG.includes(v1)&&RAWVEG.includes(v2);
+  const veg=raw?`Dress the salad with lemon${f==='oil'?' and the oil':''}`:'Steam or roast the vegetables';
+  const pn=shortN(p)+(q?' and '+shortN(q):'');
+  const name=pn[0].toUpperCase()+pn.slice(1)+', '+shortN(c)+' and '+shortN(v1);
+  return {id:`pick-${slot}-${p}-${c}`,slot,name,tags:[FOODTAG[p],q&&FOODTAG[q],FOODTAG[f]].filter(Boolean),items,
+    how:`${HOW[p]}. ${q?HOW[q]+'. ':''}${HOW[c]}. ${veg}.${fr?' Fruit to finish.':''}`};
+}
 const kcal100=f=>4*f.p+4*f.c+9*f.f+2*f.fb;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const r5=x=>Math.round(x/5)*5;
@@ -386,8 +429,10 @@ function pool(slot,avoid){
   return ok.length?ok:all;
 }
 function dayMeals(d,pr,swaps,T){
-  return [1,2].map(slot=>{const pl=pool(slot,pr.avoid||[]);const i=(d+((swaps||{})[d+'-'+slot]||0))%pl.length;
-    return buildMeal(pl[i],T.kcal*(slot===1?.45:.55),T.protein/2);});
+  return [1,2].map(slot=>{const o=(swaps||{})[d+'-'+slot]||0;let m;
+    if(pr.source==='picks')m=pickMeal(slot,d*2+slot-1+o,pr);
+    else{const pl=pool(slot,pr.avoid||[]);m=pl[(d+o)%pl.length]}
+    return buildMeal(m,T.kcal*(slot===1?.45:.55),T.protein/2);});
 }
 
 const SCHEDULE={3:['A',null,'B',null,'C',null,null],4:['A','B',null,'C',null,'D',null],5:['A','B','D',null,'C','D',null]};
@@ -442,7 +487,7 @@ function shoppingList(pr,swaps,T){
 
 // ---------- app ----------
 const KEY='noon-to-six.v1';
-const DEFAULT={sex:'m',age:45,height:180,weight:95,waist:104,activity:1.375,pace:'standard',level:0,days:3,train:'am',drinks:'all',avoid:[]};
+const DEFAULT={sex:'m',age:45,height:180,weight:95,waist:104,activity:1.375,pace:'standard',level:0,days:3,train:'am',drinks:'all',avoid:[],source:'recipes',picks:ALLPICKS};
 const DAYN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DAYL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const AVOID=[['fish','Fish and seafood'],['redmeat','Red meat'],['pork','Pork'],['dairy','Dairy'],['eggs','Eggs']];
 const $=s=>document.querySelector(s);
@@ -509,6 +554,7 @@ function renderPlan(T){
   const tot=k=>m1.t[k]+m2.t[k];
   const totals=`<article class="card"><div class="head"><div><span class="eyebrow">${DAYL[day]}${day===todayIdx()?' · today':''}</span><h3>What the two meals add up to</h3></div></div>
     <div class="bars">${bar('Calories',Math.round(tot('kcal')/10)*10,T.kcal,' kcal')}${bar('Protein',Math.round(tot('p')),T.protein,' g')}${bar('Fibre',Math.round(tot('fb')),T.fibre,' g')}${bar('Vegetables',Math.round(tot('veg')*2)/2,5,' serves',1)}</div>
+    <p class="small">${(()=>{const d=Math.round((T.tdee-tot('kcal'))/10)*10;return d>0?`<b>Eat exactly this</b> and you finish the day about ${num(d)} kcal under what you burn: roughly ${num(d*7/7700,2)} kg of fat a week.`:`<b>Eat exactly this</b> and you finish the day about ${num(-d)} kcal over what you burn.`})()}</p>
     <p class="small muted">Drink about ${num(T.water,1)} litres of water across the day.${p.drinks==='herbal'?' Herbal tea counts towards it.':''} A serve of vegetables is 75 g.</p></article>`;
   const tc=trainCard(T,day);
   const am=p.train==='am';
@@ -546,6 +592,8 @@ function renderResults(T){
   <article class="card"><h2>Your daily targets</h2>
     <ul class="rows"><li><span>You burn at rest</span><span>${num(T.bmr)} kcal</span></li><li><span>You burn in a normal day</span><span>${num(T.tdee)} kcal</span></li>
     <li><span><b>Eat</b><small>${Math.round(T.deficit*100)}% under what you burn · ${num(Math.round(T.kcal*4.184/10)*10)} kJ</small></span><span><b>${num(T.kcal)} kcal</b></span></li>
+    <li><span>Daily deficit<small>${num(T.tdee)} burned minus ${num(T.kcal)} eaten</small></span><span>${num(T.tdee-T.kcal)} kcal</span></li>
+    <li><span>Deficit from the meals as written<small>average over the week, about ${num(Math.max(0,T.tdee-avg('kcal'))*7/7700,2)} kg a week</small></span><span>${num(Math.round((T.tdee-avg('kcal'))/10)*10)} kcal a day</span></li>
     <li><span>Protein<small>${num(T.perKg,1)} g per kg</small></span><span>${T.protein} g</span></li><li><span>Carbohydrate</span><span>${T.carbs} g</span></li><li><span>Fat</span><span>${T.fat} g</span></li>
     <li><span>Fibre</span><span>${T.fibre} g</span></li><li><span>Water</span><span>${num(T.water,1)} L</span></li></ul>
     ${notes.length?`<ul class="notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`:''}
@@ -608,6 +656,11 @@ function fillForm(){
   ['age','height','weight','waist'].forEach(k=>$('#'+k).value=p[k]);
   $('#activity').value=String(p.activity);$('#pace').value=p.pace;
   $('#sex-'+p.sex).checked=true;$('#lv-'+p.level).checked=true;$('#d-'+p.days).checked=true;$('#t-'+p.train).checked=true;$('#dr-'+(p.drinks||'all')).checked=true;
+  $('#src-'+(p.source||'recipes')).checked=true;
+  const picks=p.picks||ALLPICKS;
+  $('#picks').innerHTML=`<p class="small muted">Tick what you want to eat. Each meal takes one protein, one carb, one fat and two vegetables from here, and meal 1 adds a fruit. Anything under "leave out" is skipped even if ticked.</p>`+
+    CATS.map(([r,l,keys])=>`<fieldset class="field"><legend>${l}</legend><div class="seg">${keys.map(k=>`<label><input type="checkbox" value="${k}" id="pk-${k}" ${picks.includes(k)?'checked':''}><span>${FOODS[k].n.replace(/,.*$/,'')}</span></label>`).join('')}</div></fieldset>`).join('');
+  $('#picks').hidden=p.source!=='picks';
 }
 const LIMITS={age:[18,90,'Age must be between 18 and 90. This plan is not suitable for under-18s.'],height:[130,220,'Height must be between 130 and 220 cm.'],weight:[40,250,'Weight must be between 40 and 250 kg.'],waist:[50,200,'Waist must be between 50 and 200 cm.']};
 $('#form').addEventListener('input',()=>{
@@ -615,6 +668,10 @@ $('#form').addEventListener('input',()=>{
   for(const k in LIMITS){const v=parseFloat($('#'+k).value),[a,b,msg]=LIMITS[k];if(isNaN(v)||v<a||v>b){err=err||msg}else p[k]=v}
   p.sex=f.sex.value;p.level=+f.level.value;p.days=+f.days.value;p.train=f.train.value;p.drinks=f.drinks.value;p.activity=+$('#activity').value;p.pace=$('#pace').value;
   p.avoid=[...document.querySelectorAll('#avoid input:checked')].map(i=>i.value);
+  p.source=f.source.value;p.picks=[...document.querySelectorAll('#picks input:checked')].map(i=>i.value);
+  $('#picks').hidden=p.source!=='picks';
+  if(p.source==='picks'){const n=r=>CATS.find(c=>c[0]===r)[2].filter(k=>p.picks.includes(k)).length;
+    if(n('p')<1||n('c')<1||n('f')<1||n('v')<2)err=err||'Pick at least one protein, one carb, one fat and two vegetables. Until then the gaps are filled from the full list.'}
   $('#err').textContent=err;$('#err').hidden=!err;
   S.profile=p;S.own=true;save();render();
 });
