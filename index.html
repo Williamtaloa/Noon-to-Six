@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noon to Six</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a 24-hour day strip is the masthead; everything below hangs off it in one phone-width column that widens to two on desktop. */
+:root{
+  --ground:#eef2ee; --panel:#fbfcfa; --ink:#14211d; --muted:#56665f; --line:#cdd7d0;
+  --accent:#0d6b5a; --accent-ink:#ffffff; --sun:#f0a81c; --sun-ink:#3a2700; --night:#22332d; --night-ink:#dfe8e2;
+  --good:#1f7446; --warn:#a05a00; --crit:#b23a30;
+  --display:'Big Shoulders Display','Arial Narrow','Helvetica Neue',sans-serif;
+  --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0f1714; --panel:#17221e; --ink:#e7eee9; --muted:#96a79e; --line:#2c3b35;
+    --accent:#52c7aa; --accent-ink:#06241d; --sun:#f2b53c; --sun-ink:#2b1d00; --night:#26352f; --night-ink:#dfe8e2;
+    --good:#5fcf8f; --warn:#f0a94a; --crit:#f08a80;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0f1714; --panel:#17221e; --ink:#e7eee9; --muted:#96a79e; --line:#2c3b35;
+  --accent:#52c7aa; --accent-ink:#06241d; --sun:#f2b53c; --sun-ink:#2b1d00; --night:#26352f; --night-ink:#dfe8e2;
+  --good:#5fcf8f; --warn:#f0a94a; --crit:#f08a80;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1;letter-spacing:.01em;text-transform:uppercase}
+h1{font-size:30px;font-weight:800}
+h2{font-size:26px;font-weight:800}
+h3{font-size:21px;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top p{font-size:14px;color:var(--muted)}
+
+/* day strip */
+.clock{display:flex;flex-direction:column;gap:10px}
+.status{font-family:var(--display);font-weight:800;font-size:clamp(34px,8vw,60px);line-height:.95;text-transform:uppercase;text-wrap:balance}
+.status em{font-style:normal;color:var(--accent)}
+.strip{position:relative;height:54px;border-radius:8px;background:var(--night);overflow:hidden;
+  background-image:repeating-linear-gradient(135deg,transparent 0 9px,rgba(255,255,255,.05) 9px 10px)}
+.strip .eat{position:absolute;left:50%;width:25%;top:0;bottom:0;background:var(--sun);color:var(--sun-ink);
+  display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:.04em;white-space:nowrap}
+.strip .lab{position:absolute;top:0;bottom:0;display:flex;align-items:center;color:var(--night-ink);font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.strip .mk{position:absolute;top:6px;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:var(--panel);color:var(--ink);
+  font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink)}
+.strip .mk.t{border-radius:3px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent-ink);top:28px}
+.strip .now{position:absolute;top:0;bottom:0;width:3px;background:var(--crit);transform:translateX(-50%);box-shadow:0 0 0 1px var(--panel)}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ticks span{position:absolute;top:0}
+.ticks span:last-child{right:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.legend b{font-weight:600}
+.key{display:inline-flex;width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);font-size:11px;font-weight:600;align-items:center;justify-content:center;margin-right:6px;background:var(--panel)}
+.key.t{border-radius:3px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tile{background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .n{font-family:var(--display);font-weight:800;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.tile .n small{font-size:16px;font-weight:600;margin-left:3px}
+.tile .l{font-size:13px;color:var(--muted)}
+@media (max-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}}
+
+.banner{border-left:4px solid var(--sun);background:var(--panel);padding:10px 14px;border-radius:0 8px 8px 0;font-size:15px}
+.banner a{color:var(--accent);font-weight:600}
+
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);overflow-x:auto}
+.tabs a{font-family:var(--display);font-weight:600;font-size:19px;text-transform:uppercase;letter-spacing:.03em;text-decoration:none;color:var(--muted);padding:8px 14px;border-radius:6px 6px 0 0;white-space:nowrap}
+.tabs a[aria-current="page"]{background:var(--ink);color:var(--ground)}
+.view{display:none;flex-direction:column;gap:18px}
+.view.on{display:flex}
+
+/* day picker */
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.days button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 0 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:600;font-size:14px}
+.days button i{width:14px;height:5px;border-radius:2px;background:transparent}
+.days button.tr i{background:var(--accent)}
+.days button[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.days button.today{box-shadow:inset 0 -3px 0 var(--sun)}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media (max-width:820px){.cols{grid-template-columns:1fr}}
+.stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card.train{border-top:5px solid var(--accent)}
+.card.meal{border-top:5px solid var(--sun)}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.head>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.p{background:var(--ink);color:var(--ground);border-color:var(--ink);font-weight:600}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rows li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.rows li span:last-child{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-weight:500}
+.rows li small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.btn{background:transparent;border:1.5px solid var(--ink);border-radius:6px;padding:7px 12px;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.solid{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:hover{background:var(--ink);color:var(--ground)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tick{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;cursor:pointer}
+.tick input{width:20px;height:20px;accent-color:var(--accent)}
+
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:92px 1fr auto;gap:10px;align-items:center;font-size:14px}
+.bar .track{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar .fill{height:100%;background:var(--accent);border-radius:5px}
+.bar .fill.low{background:var(--warn)}
+.bar .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* form */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field.wide{grid-column:1/-1}
+.field label,.field legend{font-size:13px;font-weight:600;color:var(--muted);padding:0}
+fieldset{border:0;margin:0;padding:0}
+.field input[type=number],.field input[type=date],.field select{width:100%;background:var(--ground);border:1.5px solid var(--line);border-radius:6px;padding:9px 10px;font-size:16px}
+.field input:invalid{border-color:var(--crit)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:block;border:1.5px solid var(--line);border-radius:6px;padding:7px 12px;font-size:15px;font-weight:500;color:var(--ink);background:var(--ground)}
+.seg input:checked+span{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.seg input:focus-visible+span{outline:3px solid var(--sun);outline-offset:2px}
+.err{color:var(--crit);font-size:14px;font-weight:600}
+
+.scale{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--good) 0 33.3%,var(--warn) 33.3% 66.6%,var(--crit) 66.6% 100%);margin:18px 0 4px}
+.scale i{position:absolute;top:-7px;width:4px;height:26px;background:var(--ink);border-radius:2px;transform:translateX(-50%);box-shadow:0 0 0 2px var(--panel)}
+.scalelab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.verdict{font-weight:600}
+.verdict.good{color:var(--good)} .verdict.warn{color:var(--warn)} .verdict.crit{color:var(--crit)}
+.notes{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:15px;max-width:65ch}
+details summary{cursor:pointer;font-weight:600}
+details p{margin-top:8px;font-size:15px;max-width:65ch}
+
+.shop{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:700px){.shop{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--body);font-size:12px;fill:var(--muted)}
+.del{background:none;border:0;color:var(--muted);cursor:pointer;text-decoration:underline;font-size:13px;padding:0 0 0 10px}
+.disclaimer{font-size:13px;color:var(--muted);max-width:70ch}
+@media (prefers-reduced-motion:no-preference){.bar .fill{transition:width .4s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Noon to Six</h1>
+    <p>Two protein-rich meals, a six-hour eating window, bodyweight training.</p>
+  </header>
+
+  <section class="clock" aria-label="Your day">
+    <div class="status" id="status">Eat between 12 and 6</div>
+    <div>
+      <div class="strip" id="strip">
+        <span class="lab" style="left:10px">Fast</span>
+        <div class="eat">EAT</div>
+        <span class="lab" style="right:10px">Fast</span>
+      </div>
+      <div class="ticks"><span style="left:0">12am</span><span style="left:25%">6am</span><span style="left:50%">12pm</span><span style="left:75%">6pm</span><span>12am</span></div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="tiles" id="tiles" aria-label="Daily targets"></section>
+  <div class="banner" id="banner" hidden>These targets use example measurements. <a href="#numbers">Enter your own</a> and the meals, portions and workouts change to suit you.</div>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#plan">Day plan</a><a href="#numbers">Your numbers</a><a href="#shopping">Shopping</a><a href="#progress">Progress</a>
+  </nav>
+
+  <section class="view" id="v-plan">
+    <div class="days" id="days" role="group" aria-label="Day of the week"></div>
+    <div class="cols">
+      <div class="stack" id="col-a"></div>
+      <div class="stack" id="col-b"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-numbers">
+    <div class="cols">
+      <div class="card">
+        <h2>About you</h2>
+        <form class="form" id="form" novalidate>
+          <fieldset class="field wide"><legend>Sex</legend>
+            <div class="seg"><label><input type="radio" name="sex" value="m" id="sex-m"><span>Male</span></label><label><input type="radio" name="sex" value="f" id="sex-f"><span>Female</span></label></div>
+          </fieldset>
+          <div class="field"><label for="age">Age</label><input type="number" id="age" min="18" max="90" inputmode="numeric"></div>
+          <div class="field"><label for="height">Height (cm)</label><input type="number" id="height" min="130" max="220" inputmode="decimal"></div>
+          <div class="field"><label for="weight">Weight (kg)</label><input type="number" id="weight" min="40" max="250" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="waist">Waist at the navel (cm)</label><input type="number" id="waist" min="50" max="200" step="0.5" inputmode="decimal"></div>
+          <div class="field wide"><label for="activity">Your day outside training</label>
+            <select id="activity"><option value="1.2">Mostly sitting (desk, driving)</option><option value="1.375">On your feet some of the day</option><option value="1.55">On your feet most of the day</option><option value="1.725">Hard physical work</option></select></div>
+          <div class="field wide"><label for="pace">How fast to lose weight</label>
+            <select id="pace"><option value="steady">Steady: 15% under what you burn</option><option value="standard">Standard: 20% under</option><option value="fast">Faster: 25% under</option></select></div>
+          <fieldset class="field wide"><legend>Training level</legend>
+            <div class="seg"><label><input type="radio" name="level" value="0" id="lv-0"><span>Getting started</span></label><label><input type="radio" name="level" value="1" id="lv-1"><span>Training regularly</span></label><label><input type="radio" name="level" value="2" id="lv-2"><span>Strong already</span></label></div>
+          </fieldset>
+          <fieldset class="field"><legend>Workouts a week</legend>
+            <div class="seg"><label><input type="radio" name="days" value="3" id="d-3"><span>3</span></label><label><input type="radio" name="days" value="4" id="d-4"><span>4</span></label><label><input type="radio" name="days" value="5" id="d-5"><span>5</span></label></div>
+          </fieldset>
+          <fieldset class="field"><legend>Train before</legend>
+            <div class="seg"><label><input type="radio" name="train" value="am" id="t-am"><span>Meal 1</span></label><label><input type="radio" name="train" value="pm" id="t-pm"><span>Meal 2</span></label></div>
+          </fieldset>
+          <fieldset class="field wide"><legend>Leave out of my meals</legend>
+            <div class="seg" id="avoid"></div>
+          </fieldset>
+          <p class="err wide field" id="err" hidden></p>
+        </form>
+      </div>
+      <div class="stack" id="results"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-shopping">
+    <div class="foot"><div><h2>One week of food</h2><p class="muted small">Totals for the 14 meals in your plan, raw weights. Swap a meal and this list follows.</p></div><button class="btn solid" id="copy" type="button">Copy list</button></div>
+    <div class="shop" id="shop"></div>
+  </section>
+
+  <section class="view" id="v-progress">
+    <div class="cols">
+      <div class="card">
+        <h2>Log a weigh-in</h2>
+        <p class="muted small">Once a week is enough. Same day, same scales, before meal 1. Your targets update from the latest entry.</p>
+        <form class="form" id="logform" novalidate>
+          <div class="field wide"><label for="l-date">Date</label><input type="date" id="l-date"></div>
+          <div class="field"><label for="l-weight">Weight (kg)</label><input type="number" id="l-weight" min="40" max="250" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label for="l-waist">Waist (cm), optional</label><input type="number" id="l-waist" min="50" max="200" step="0.5" inputmode="decimal"></div>
+          <div class="field wide"><button class="btn solid" type="submit">Save weigh-in</button></div>
+          <p class="err wide field" id="logerr" hidden></p>
+        </form>
+        <p class="muted small">Weigh-ins are kept in this browser on this device only.</p>
+      </div>
+      <div class="stack" id="prog"></div>
+    </div>
+  </section>
+
+  <p class="disclaimer">A general guide worked out from standard formulas, not medical advice. Talk to your GP before starting if you are pregnant or breastfeeding, have diabetes, take blood pressure or blood sugar medication, or have a history of disordered eating.</p>
+</div>
+
+<script>
+/*CORE-START*/
+// Foods: grams of protein, carbohydrate, fat, fibre per 100 g. u = grams per piece. dry = cooked weight ÷ dry weight.
+const FOODS={
+  chicken:{n:'Chicken breast',p:22.5,c:0,f:2,fb:0,sec:'Meat and fish'},
+  beefmince:{n:'Extra-lean beef mince',p:21,c:0,f:5,fb:0,sec:'Meat and fish'},
+  turkeymince:{n:'Lean turkey mince',p:21,c:0,f:4,fb:0,sec:'Meat and fish'},
+  rump:{n:'Rump steak, trimmed',p:22,c:0,f:4,fb:0,sec:'Meat and fish'},
+  lamb:{n:'Lamb leg steak, trimmed',p:21,c:0,f:5.5,fb:0,sec:'Meat and fish'},
+  pork:{n:'Pork loin steak, trimmed',p:22,c:0,f:3.5,fb:0,sec:'Meat and fish'},
+  salmon:{n:'Salmon fillet',p:20,c:0,f:13,fb:0,sec:'Meat and fish'},
+  smsalmon:{n:'Smoked salmon',p:22,c:0,f:8,fb:0,sec:'Meat and fish'},
+  barra:{n:'Barramundi fillet',p:20,c:0,f:1.5,fb:0,sec:'Meat and fish'},
+  prawns:{n:'Raw peeled prawns',p:20,c:0,f:.6,fb:0,sec:'Meat and fish'},
+  tuna:{n:'Tinned tuna in springwater, drained',p:25,c:0,f:1,fb:0,sec:'Pantry and tins'},
+  eggs:{n:'Eggs',p:12.5,c:.5,f:9.8,fb:0,sec:'Dairy and eggs',u:52,u1:'egg',un:'eggs'},
+  yoghurt:{n:'High-protein Greek yoghurt, plain',p:10,c:4,f:.3,fb:0,sec:'Dairy and eggs'},
+  cottage:{n:'Low-fat cottage cheese',p:12,c:3,f:2,fb:0,sec:'Dairy and eggs'},
+  feta:{n:'Feta',p:17,c:1,f:21,fb:0,sec:'Dairy and eggs'},
+  whey:{n:'Whey protein powder',p:80,c:7,f:6,fb:0,sec:'Pantry and tins'},
+  tofu:{n:'Firm tofu',p:13,c:1.5,f:7.5,fb:1,sec:'Dairy and eggs'},
+  brownrice:{n:'Brown rice, cooked',p:2.7,c:26,f:1,fb:1.6,sec:'Pantry and tins',dry:2.7,dn:'Brown rice'},
+  pasta:{n:'Wholemeal pasta, cooked',p:5.5,c:26,f:.9,fb:4,sec:'Pantry and tins',dry:2.3,dn:'Wholemeal pasta'},
+  quinoa:{n:'Quinoa, cooked',p:4.4,c:21,f:1.9,fb:2.8,sec:'Pantry and tins',dry:2.8,dn:'Quinoa'},
+  oats:{n:'Rolled oats',p:13,c:58,f:8,fb:10,sec:'Pantry and tins'},
+  bread:{n:'Wholegrain bread',p:10,c:40,f:4,fb:7,sec:'Pantry and tins',u:40,u1:'slice',un:'slices'},
+  wrap:{n:'Wholemeal wraps',p:9,c:48,f:6,fb:6,sec:'Pantry and tins',u:45,u1:'wrap',un:'wraps'},
+  potato:{n:'Potatoes',p:2,c:15,f:.1,fb:2,sec:'Fruit and veg'},
+  sweetpotato:{n:'Sweet potato',p:1.6,c:18,f:.1,fb:3,sec:'Fruit and veg'},
+  chickpeas:{n:'Tinned chickpeas, drained',p:6.5,c:14,f:2.2,fb:5,sec:'Pantry and tins',leg:1},
+  lentils:{n:'Tinned lentils, drained',p:6.5,c:11,f:.5,fb:4.5,sec:'Pantry and tins',leg:1},
+  blackbeans:{n:'Tinned black beans, drained',p:7,c:13,f:.5,fb:6,sec:'Pantry and tins',leg:1},
+  oil:{n:'Olive oil',p:0,c:0,f:100,fb:0,sec:'Pantry and tins',tsp:1},
+  avocado:{n:'Avocado',p:2,c:2,f:15,fb:5,sec:'Fruit and veg'},
+  almonds:{n:'Almonds',p:21,c:5,f:51,fb:11,sec:'Pantry and tins'},
+  leaves:{n:'Salad leaves',p:1.5,c:1.5,f:.2,fb:1.5,sec:'Fruit and veg'},
+  spinach:{n:'Baby spinach',p:2.9,c:1,f:.4,fb:2.2,sec:'Fruit and veg'},
+  broccoli:{n:'Broccoli',p:3,c:3,f:.4,fb:3,sec:'Fruit and veg'},
+  beans:{n:'Green beans',p:1.8,c:3.5,f:.2,fb:3,sec:'Fruit and veg'},
+  tomato:{n:'Tomatoes',p:.9,c:3,f:.2,fb:1.2,sec:'Fruit and veg'},
+  cucumber:{n:'Cucumber',p:.6,c:2,f:.1,fb:.6,sec:'Fruit and veg'},
+  capsicum:{n:'Capsicum',p:1,c:4.5,f:.2,fb:1.5,sec:'Fruit and veg'},
+  zucchini:{n:'Zucchini',p:1.2,c:2,f:.3,fb:1,sec:'Fruit and veg'},
+  mushrooms:{n:'Mushrooms',p:3,c:1,f:.3,fb:1.5,sec:'Fruit and veg'},
+  carrot:{n:'Carrots',p:.8,c:6,f:.2,fb:3,sec:'Fruit and veg'},
+  onion:{n:'Brown onion',p:1.2,c:6.5,f:.1,fb:1.5,sec:'Fruit and veg'},
+  cauli:{n:'Cauliflower',p:2,c:3,f:.2,fb:2,sec:'Fruit and veg'},
+  stirfry:{n:'Frozen stir-fry vegetables',p:2,c:5,f:.3,fb:3,sec:'Fruit and veg'},
+  tintomato:{n:'Tinned chopped tomatoes',p:1,c:3.5,f:.1,fb:1,sec:'Pantry and tins'},
+  berries:{n:'Frozen mixed berries',p:.8,c:8,f:.3,fb:3.5,sec:'Fruit and veg',fruit:1},
+  banana:{n:'Banana',p:1.2,c:20,f:.3,fb:2.4,sec:'Fruit and veg',fruit:1},
+  apple:{n:'Apple',p:.3,c:12,f:.2,fb:2.4,sec:'Fruit and veg',fruit:1},
+  orange:{n:'Orange',p:.9,c:8.5,f:.1,fb:2.4,sec:'Fruit and veg',fruit:1}
+};
+// Meal items: [food, base grams, role]. p = protein source, e = energy (carbs and fats), v = vegetables and fruit (fixed).
+const MEALS=[
+ {id:'chicken-bowl',slot:1,name:'Chicken, brown rice and greens bowl',tags:[],items:[['chicken',220,'p'],['brownrice',150,'e'],['oil',5,'e'],['broccoli',150,'v'],['capsicum',80,'v'],['apple',150,'v']],how:'Pan-fry sliced chicken with garlic and paprika. Steam the broccoli, pile over rice with raw capsicum, squeeze of lemon. Apple to finish.'},
+ {id:'salmon-eggs',slot:1,name:'Eggs, smoked salmon and avocado on toast',tags:['eggs','fish'],items:[['eggs',156,'p'],['smsalmon',120,'p'],['bread',80,'e'],['avocado',50,'e'],['spinach',60,'v'],['tomato',150,'v'],['orange',130,'v']],how:'Scramble or poach the eggs. Toast, avocado, wilted spinach, salmon on top, tomato on the side. Orange to finish.'},
+ {id:'tuna-chickpea',slot:1,name:'Tuna, chickpea and feta salad',tags:['fish','dairy'],items:[['tuna',190,'p'],['chickpeas',120,'e'],['feta',30,'e'],['oil',7.5,'e'],['leaves',80,'v'],['tomato',150,'v'],['cucumber',100,'v'],['apple',150,'v']],how:'Toss everything with lemon juice, olive oil and dried oregano. No cooking. Apple to finish.'},
+ {id:'yoghurt-bowl',slot:1,name:'Protein yoghurt bowl with oats and berries',tags:['dairy'],items:[['yoghurt',350,'p'],['whey',30,'p'],['oats',45,'e'],['almonds',15,'e'],['berries',150,'v'],['banana',100,'v']],how:'Stir the protein powder into the yoghurt. Top with oats, berries, sliced banana and almonds.'},
+ {id:'burrito-bowl',slot:1,name:'Beef and black bean burrito bowl',tags:['redmeat'],items:[['beefmince',220,'p'],['blackbeans',100,'e'],['brownrice',100,'e'],['avocado',40,'e'],['capsicum',100,'v'],['tomato',150,'v'],['leaves',50,'v']],how:'Brown the mince with cumin, paprika and chilli, stir in the beans. Serve over rice with chopped tomato, capsicum, leaves and avocado.'},
+ {id:'steak-eggs',slot:1,name:'Steak and eggs with sweet potato',tags:['redmeat','eggs'],items:[['rump',180,'p'],['eggs',104,'p'],['sweetpotato',200,'e'],['oil',5,'e'],['spinach',80,'v'],['mushrooms',120,'v'],['orange',130,'v']],how:'Microwave or roast the sweet potato. Sear the steak, fry the eggs and mushrooms in the same pan, wilt the spinach. Orange to finish.'},
+ {id:'chicken-wraps',slot:1,name:'Chicken salad wraps',tags:[],items:[['chicken',210,'p'],['wrap',90,'e'],['avocado',40,'e'],['leaves',60,'v'],['tomato',120,'v'],['carrot',80,'v'],['apple',150,'v']],how:'Grill the chicken with lemon and pepper, slice, and roll up with smashed avocado, leaves, tomato and grated carrot. Apple to finish.'},
+ {id:'jacket-potato',slot:1,name:'Jacket potato with tuna and cottage cheese',tags:['fish','dairy'],items:[['tuna',150,'p'],['cottage',170,'p'],['potato',300,'e'],['oil',5,'e'],['leaves',70,'v'],['tomato',120,'v'],['cucumber',80,'v']],how:'Microwave the potato 8 to 10 minutes. Split, fill with tuna mixed through cottage cheese and pepper. Dressed salad on the side.'},
+ {id:'tofu-scramble',slot:1,name:'Tofu and black bean scramble on toast',tags:[],items:[['tofu',320,'p'],['blackbeans',130,'e'],['bread',80,'e'],['avocado',40,'e'],['spinach',80,'v'],['mushrooms',120,'v'],['tomato',120,'v']],how:'Crumble the tofu into a hot pan with turmeric, cumin and soy sauce. Add mushrooms, beans, then spinach. Serve on toast with avocado and tomato.'},
+
+ {id:'salmon-potato',slot:2,name:'Baked salmon, potatoes and green beans',tags:['fish'],items:[['salmon',200,'p'],['potato',300,'e'],['oil',2.5,'e'],['beans',150,'v'],['broccoli',120,'v']],how:'Roast halved potatoes at 200°C for 35 minutes. Add the salmon for the last 12. Steam the greens, finish with lemon and dill.'},
+ {id:'bolognese',slot:2,name:'Beef bolognese on wholemeal pasta',tags:['redmeat'],items:[['beefmince',230,'p'],['pasta',160,'e'],['oil',5,'e'],['tintomato',200,'v'],['mushrooms',100,'v'],['carrot',60,'v'],['onion',50,'v'],['leaves',60,'v']],how:'Soften onion, grated carrot and mushrooms, brown the mince, add tomatoes, garlic and oregano, simmer 15 minutes. Serve on pasta with a side of leaves.'},
+ {id:'chicken-stirfry',slot:2,name:'Chicken and vegetable stir-fry with rice',tags:[],items:[['chicken',240,'p'],['brownrice',160,'e'],['oil',5,'e'],['stirfry',250,'v'],['capsicum',80,'v']],how:'Stir-fry sliced chicken over high heat, add the vegetables, then soy sauce, ginger and garlic. Serve on rice.'},
+ {id:'barra-traybake',slot:2,name:'Barramundi and sweet potato tray bake',tags:['fish'],items:[['barra',260,'p'],['sweetpotato',260,'e'],['oil',10,'e'],['zucchini',150,'v'],['capsicum',120,'v'],['tomato',100,'v']],how:'Roast cubed sweet potato, zucchini and capsicum at 200°C for 20 minutes. Lay the fish and tomatoes on top, 12 minutes more. Lemon and parsley.'},
+ {id:'pork-mash',slot:2,name:'Pork loin, mash and greens',tags:['pork'],items:[['pork',230,'p'],['potato',280,'e'],['oil',10,'e'],['almonds',20,'e'],['broccoli',150,'v'],['carrot',100,'v'],['beans',80,'v']],how:'Boil and mash the potatoes with a splash of the cooking water and mustard. Pan-fry the pork 4 minutes a side, rest it. Steam the vegetables. Almonds to finish.'},
+ {id:'prawn-rice',slot:2,name:'Prawn and egg fried rice',tags:['fish','eggs'],items:[['prawns',250,'p'],['eggs',104,'p'],['brownrice',180,'e'],['oil',5,'e'],['stirfry',250,'v'],['spinach',50,'v']],how:'Scramble the eggs and set aside. Fry the prawns, add vegetables, cold rice and soy sauce, fold the egg and spinach back through.'},
+ {id:'lamb-quinoa',slot:2,name:'Lamb steaks with quinoa tabbouleh',tags:['redmeat'],items:[['lamb',220,'p'],['quinoa',170,'e'],['oil',5,'e'],['tomato',150,'v'],['cucumber',120,'v'],['spinach',60,'v']],how:'Grill the lamb 3 to 4 minutes a side and rest it. Mix quinoa with chopped tomato, cucumber, spinach, parsley, mint, lemon and oil.'},
+ {id:'turkey-chilli',slot:2,name:'Turkey and bean chilli',tags:[],items:[['turkeymince',240,'p'],['blackbeans',150,'e'],['brownrice',110,'e'],['oil',5,'e'],['tintomato',200,'v'],['capsicum',120,'v'],['onion',50,'v']],how:'Soften onion and capsicum, brown the mince with cumin, paprika and chilli, add tomatoes and beans, simmer 20 minutes. Serve on rice.'},
+ {id:'steak-chips',slot:2,name:'Rump steak, oven chips and salad',tags:['redmeat'],items:[['rump',230,'p'],['potato',280,'e'],['oil',10,'e'],['avocado',50,'e'],['leaves',80,'v'],['tomato',120,'v'],['cucumber',80,'v']],how:'Cut the potatoes into chips, toss in the oil, bake at 220°C for 30 minutes. Sear the steak, rest it, serve with dressed salad and sliced avocado.'},
+ {id:'tofu-curry',slot:2,name:'Tofu, lentil and spinach curry',tags:[],items:[['tofu',320,'p'],['lentils',200,'e'],['brownrice',120,'e'],['oil',5,'e'],['tintomato',200,'v'],['cauli',150,'v'],['spinach',100,'v']],how:'Fry curry powder, garlic and ginger in the oil, add tomatoes, cauliflower and lentils, simmer 15 minutes. Add cubed tofu and spinach. Serve on rice.'}
+];
+const kcal100=f=>4*f.p+4*f.c+9*f.f+2*f.fb;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const r5=x=>Math.round(x/5)*5;
+
+function targets(pr){
+  const m=pr.height/100, bmi=pr.weight/(m*m), whtr=pr.waist/pr.height;
+  const bmr=10*pr.weight+6.25*pr.height-5*pr.age+(pr.sex==='m'?5:-161);
+  const tdee=bmr*pr.activity;
+  const floor=pr.sex==='m'?1500:1200;
+  let deficit={steady:.15,standard:.20,fast:.25}[pr.pace]||.2;
+  let mode='lose';
+  if(bmi<18.5){deficit=0;mode='maintain';}
+  else if(bmi<21&&whtr<.5){deficit=Math.min(deficit,.10);mode='gentle';}
+  let kcal=Math.round(tdee*(1-deficit)/10)*10;
+  const atFloor=kcal<floor&&deficit>0;
+  if(atFloor)kcal=Math.min(floor,Math.round(tdee/10)*10);
+  const refW=Math.min(pr.weight,27*m*m);
+  const perKg=pr.age>=50?2.0:1.8;
+  const protein=Math.min(r5(refW*perKg),r5(kcal*.40/4));
+  const fat=r5(Math.max(.8*refW,kcal*.25/9));
+  const carbs=Math.max(40,r5((kcal-4*protein-9*fat)/4));
+  const lowImpact=pr.age>=55||bmi>=30||whtr>=.6;
+  return {bmi,whtr,bmr:Math.round(bmr),tdee:Math.round(tdee),kcal,deficit,mode,atFloor,floor,refW,perKg,protein,fat,carbs,
+    fibre:pr.sex==='m'?30:25,water:clamp(Math.round(pr.weight*.033*10)/10,2,3.5),
+    loss:Math.max(0,(tdee-kcal)*7/7700),waistGoal:Math.floor(pr.height/2),
+    wLow:18.5*m*m,wHigh:25*m*m,lowImpact,waistRisk:pr.sex==='m'?[94,102]:[80,88]};
+}
+
+function roundAmount(key,g){
+  const f=FOODS[key];
+  if(f.u)return Math.max(1,Math.round(g/f.u))*f.u;
+  if(f.tsp)return Math.max(2.5,Math.round(g/2.5)*2.5);
+  return Math.max(10,r5(g));
+}
+function buildMeal(meal,kT,pT){
+  const sum=role=>meal.items.filter(i=>i[2]===role).reduce((a,[k,g])=>{const f=FOODS[k];a.k+=kcal100(f)*g/100;a.p+=f.p*g/100;return a},{k:0,p:0});
+  const V=sum('v'),P=sum('p'),E=sum('e');
+  const rp=pT-V.p, rk=kT-V.k, det=P.p*E.k-E.p*P.k;
+  let sp=clamp((rp*E.k-E.p*rk)/det,.5,2.6);
+  let se=clamp((rk-sp*P.k)/E.k,.15,3);
+  sp=clamp((rk-se*E.k)/P.k,sp*.85,sp*1.15);
+  const items=meal.items.map(([k,g,role])=>({key:k,role,g:role==='v'?g:roundAmount(k,g*(role==='p'?sp:se))}));
+  const t={kcal:0,p:0,c:0,f:0,fb:0,veg:0,fruit:0};
+  for(const it of items){const f=FOODS[it.key],x=it.g/100;t.kcal+=kcal100(f)*x;t.p+=f.p*x;t.c+=f.c*x;t.f+=f.f*x;t.fb+=f.fb*x;
+    if(it.role==='v'){if(f.fruit)t.fruit+=it.g/150;else t.veg+=it.g/75;}}
+  return {meal,items,t};
+}
+function pool(slot,avoid){
+  const all=MEALS.filter(m=>m.slot===slot), ok=all.filter(m=>!m.tags.some(t=>avoid.includes(t)));
+  return ok.length?ok:all;
+}
+function dayMeals(d,pr,swaps,T){
+  return [1,2].map(slot=>{const pl=pool(slot,pr.avoid||[]);const i=(d+((swaps||{})[d+'-'+slot]||0))%pl.length;
+    return buildMeal(pl[i],T.kcal*(slot===1?.45:.55),T.protein/2);});
+}
+
+const SCHEDULE={3:['A',null,'B',null,'C',null,null],4:['A','B',null,'C',null,'D',null],5:['A','B','D',null,'C','D',null]};
+// Each move: three versions, easiest first. kind: r = reps, s = each side, h = hold.
+const MOVES={
+  squat:{v:['Sit to stand from a chair','Bodyweight squat, 3 seconds down','Bulgarian split squat, back foot on a chair'],kind:['r','r','s']},
+  push:{v:['Incline push-up, hands on a bench or bed','Push-up','Push-up, feet on a chair'],kind:['r','r','r']},
+  push2:{v:['Knee push-up, 3 seconds down','Close-grip push-up','Pike push-up'],kind:['r','r','r']},
+  lunge:{v:['Reverse lunge holding a chair','Reverse lunge','Walking lunge'],kind:['s','s','s']},
+  hinge:{v:['Glute bridge','Single-leg glute bridge','Single-leg hip thrust, shoulders on the couch'],kind:['r','s','s']},
+  pull:{v:['Backpack row, pack loaded with books','Table row: lie under a sturdy table, pull your chest to the edge','Table row, feet on a chair'],kind:['s','r','r']},
+  back:{v:['Lying W raise, face down','Superman with pull-down','Superman with pull-down, 3 second hold at the top'],kind:['r','r','r']},
+  calf:{v:['Calf raise','Single-leg calf raise','Single-leg calf raise off a step'],kind:['r','s','s']},
+  core:{v:['Dead bug','Plank','Hollow body hold'],kind:['s','h','h']},
+  side:{v:['Side plank from the knees','Side plank','Side plank with top leg raised'],kind:['h','h','h']}
+};
+const PLAN={A:['Push and legs',['squat','push','lunge','push2','core']],B:['Pull and hips',['hinge','pull','squat','back','side']],C:['Full body',['lunge','push','hinge','pull','calf','core']]};
+const CIRCUIT=[
+  [['March on the spot, knees high','Mountain climbers','Burpees'],['March on the spot, knees high','Slow mountain climbers','Walk-out to plank and back']],
+  [['Bodyweight squat','Bodyweight squat, fast','Squat jump'],['Bodyweight squat','Bodyweight squat, fast','Squat to calf raise, fast']],
+  [['Incline push-up','Push-up','Push-up'],['Incline push-up','Push-up','Push-up']],
+  [['Step-up on the bottom stair','Side-to-side skater step','Skater jump'],['Step-up on the bottom stair','Side-to-side skater step','Fast step-up on the bottom stair']],
+  [['Dead bug','Plank with shoulder taps','Plank jacks'],['Dead bug','Plank with shoulder taps','Plank with shoulder taps']]
+];
+function session(code,level,lowImpact,age){
+  if(!code)return null;
+  const warm=(age>=50?8:5)+' minutes: brisk walk or march on the spot, arm circles, 10 slow squats, 10 hip hinges.';
+  if(code==='D'){
+    const work=[30,40,45][level],rest=60-work,rounds=[3,4,5][level];
+    return {code,title:'Conditioning circuit',mins:rounds*6+(age>=50?8:5),warm,lowImpact,
+      dose:`${rounds} rounds. ${work} seconds on, ${rest} seconds off each move. Rest 1 minute between rounds.`,
+      items:CIRCUIT.map(c=>({name:c[lowImpact?1:0][level],dose:work+' sec'})),
+      next:'When every round feels steady, add a round.'};
+  }
+  const sets=[2,3,4][level],reps=['8 to 10','10 to 12','12 to 15'][level],hold=['20 sec','30 to 40 sec','45 to 60 sec'][level];
+  const [title,keys]=PLAN[code];
+  return {code,title,mins:[25,35,45][level],warm,lowImpact:false,dose:`${sets} sets of each move. Rest 60 to 90 seconds between sets.`,
+    items:keys.map(k=>{const mv=MOVES[k],kind=mv.kind[level];return {name:mv.v[level],dose:sets+' × '+(kind==='h'?hold:reps+(kind==='s'?' each side':''))}}),
+    next:'When you hit the top number on every set, slow the lowering to 3 seconds. When that is easy too, move up a training level.'};
+}
+function shoppingList(pr,swaps,T){
+  const tot={};
+  for(let d=0;d<7;d++)for(const b of dayMeals(d,pr,swaps,T))for(const it of b.items)tot[it.key]=(tot[it.key]||0)+it.g;
+  const out={};
+  for(const k in tot){const f=FOODS[k];if(f.tsp)continue;let name=f.n,amt;
+    if(f.u){const n=Math.round(tot[k]/f.u);amt=n+' '+(n===1?f.u1:f.un);}
+    else{let g=tot[k];if(f.dry){g=g/f.dry;name=f.dn+', uncooked';}g=Math.ceil(g/50)*50;amt=g>=1000?(g/1000).toFixed(g%1000?2:0).replace(/0$/,'')+' kg':g+' g';}
+    (out[f.sec]=out[f.sec]||[]).push({name,amt});}
+  return out;
+}
+/*CORE-END*/
+
+// ---------- app ----------
+const KEY='noon-to-six.v1';
+const DEFAULT={sex:'m',age:45,height:180,weight:95,waist:104,activity:1.375,pace:'standard',level:0,days:3,train:'am',avoid:[]};
+const DAYN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DAYL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const AVOID=[['fish','Fish and seafood'],['redmeat','Red meat'],['pork','Pork'],['dairy','Dairy'],['eggs','Eggs']];
+const $=s=>document.querySelector(s);
+const num=(x,d=0)=>Number(x).toLocaleString('en-AU',{maximumFractionDigits:d,minimumFractionDigits:d});
+let S=(()=>{let s={};try{s=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+  return {own:false,swaps:{},done:{},log:[],...s,profile:{...DEFAULT,...(s.profile||{})}}})();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const todayIdx=()=>(new Date().getDay()+6)%7;
+let day=todayIdx();
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dateFor=i=>{const d=new Date();d.setDate(d.getDate()-todayIdx()+i);return iso(d)};
+const trainHour=()=>S.profile.train==='pm'?16:11;
+const clock=h=>{const hh=Math.floor(h),mm=Math.round((h-hh)*60);return ((hh+11)%12+1)+(mm?':'+String(mm).padStart(2,'0'):'')+(hh<12?'am':'pm')};
+const amount=it=>{const f=FOODS[it.key];if(f.u){const n=it.g/f.u;return n+' '+(n===1?f.u1:f.un)}
+  if(f.tsp){const t=it.g/5;return (t%1?(Math.floor(t)||'')+'½':t)+' tsp'}return num(it.g)+' g'};
+
+function renderClock(){
+  const now=new Date(),h=now.getHours()+now.getMinutes()/60,th=trainHour();
+  const strip=$('#strip');strip.querySelectorAll('.mk,.now').forEach(e=>e.remove());
+  strip.insertAdjacentHTML('beforeend',`<span class="mk t" style="left:${th/24*100}%" title="Train">T</span><span class="mk" style="left:50.6%" title="Meal 1">1</span><span class="mk" style="left:${17.25/24*100}%" title="Meal 2">2</span><span class="now" style="left:${h/24*100}%" title="Now"></span>`);
+  const span=x=>{const m=Math.round(x*60),a=Math.floor(m/60),b=m%60;return (a?a+' h ':'')+(b||!a?b+' min':'')};
+  let s;
+  if(h<12)s=`Fasting. <em>Meal 1 in ${span(12-h)}</em>`;
+  else if(h<17.25)s=`Window open. <em>Meal 2 in ${span(17.25-h)}</em>`;
+  else if(h<18)s=`Meal 2 now. <em>Window shuts in ${span(18-h)}</em>`;
+  else s=`Window shut. <em>Meal 1 in ${span(36-h)}</em>`;
+  $('#status').innerHTML=s;
+  $('#legend').innerHTML=`<span><span class="key t">T</span><b>Train</b> ${clock(th)}</span><span><span class="key">1</span><b>Meal 1</b> 12pm</span><span><span class="key">2</span><b>Meal 2</b> 5:15pm, finished by 6</span><span class="muted">Before noon: water, black coffee, plain tea.</span>`;
+}
+
+function renderTiles(T){
+  $('#tiles').innerHTML=[[num(T.kcal),'kcal','Calories a day'],[T.protein,'g','Protein a day'],[Math.round(T.protein/2),'g','Protein in each meal'],
+    T.loss>=.05?[num(T.loss,1),'kg','Expected loss a week']:['Hold','','Set to maintain weight']]
+    .map(([n,u,l])=>`<div class="tile"><span class="n">${n}<small>${u}</small></span><span class="l">${l}</span></div>`).join('');
+  $('#banner').hidden=S.own;
+}
+
+function mealCard(b,slot,d){
+  const t=b.t,id=`done-${slot}`,dk=dateFor(d),done=(S.done[dk]||{})['m'+slot];
+  return `<article class="card meal"><div class="head"><div><span class="eyebrow">Meal ${slot} · ${slot===1?'12pm':'5:15pm'}</span><h3>${b.meal.name}</h3></div>
+    <button class="btn" type="button" data-swap="${slot}">Swap meal</button></div>
+    <div class="chips"><span class="chip p">${Math.round(t.p)} g protein</span><span class="chip">${num(Math.round(t.kcal/10)*10)} kcal</span><span class="chip">${Math.round(t.c)} g carbs</span><span class="chip">${Math.round(t.f)} g fat</span><span class="chip">${Math.round(t.fb)} g fibre</span></div>
+    <ul class="rows">${b.items.map(it=>{const f=FOODS[it.key];return `<li><span>${f.n}${f.dry?`<small>about ${r5(it.g/f.dry)} g uncooked</small>`:''}</span><span>${amount(it)}</span></li>`}).join('')}</ul>
+    <p class="small">${b.meal.how}</p>
+    <label class="tick" for="${id}"><input type="checkbox" id="${id}" data-done="m${slot}" ${done?'checked':''}>Eaten</label></article>`;
+}
+function trainCard(T,d){
+  const p=S.profile,code=SCHEDULE[p.days][d],ss=session(code,p.level,T.lowImpact,p.age),dk=dateFor(d),done=(S.done[dk]||{}).w;
+  if(!ss){const rest=d===6;return `<article class="card train"><div class="head"><div><span class="eyebrow">${rest?'Rest day':'Walk day'}</span><h3>${rest?'Easy walk and stretch':'Brisk walk, 40 minutes'}</h3></div></div>
+    <p class="small">${rest?'Twenty to thirty easy minutes on foot, then five minutes stretching hips, calves and chest. Recovery is when the training pays off.':'Fast enough that talking takes effort. Split it into two 20-minute walks if that fits the day better. Aim for 8,000 steps all up.'}</p>
+    <label class="tick" for="done-w"><input type="checkbox" id="done-w" data-done="w" ${done?'checked':''}>Done</label></article>`;}
+  return `<article class="card train"><div class="head"><div><span class="eyebrow">Workout · ${clock(trainHour())} · about ${ss.mins} min</span><h3>${ss.title}</h3></div></div>
+    <p class="small"><b>Warm up.</b> ${ss.warm}</p><p class="small"><b>Then.</b> ${ss.dose}${ss.lowImpact?' Low-impact version: no jumping, kinder on knees and ankles.':''}</p>
+    <ul class="rows">${ss.items.map(i=>`<li><span>${i.name}</span><span>${i.dose}</span></li>`).join('')}</ul>
+    <p class="small muted">${ss.next} ${S.profile.train==='am'?'Training fasted is fine; meal 1 straight after is your recovery meal.':'Meal 2 straight after is your recovery meal.'}</p>
+    <label class="tick" for="done-w"><input type="checkbox" id="done-w" data-done="w" ${done?'checked':''}>Done</label></article>`;
+}
+function bar(label,val,goal,unit,dp=0){const pct=clamp(val/goal*100,0,100);
+  return `<div class="bar"><span>${label}</span><div class="track"><div class="fill ${val<goal*.8?'low':''}" style="width:${pct}%"></div></div><span class="v">${num(val,dp)} of ${num(goal)}${unit}</span></div>`}
+function renderPlan(T){
+  const p=S.profile;
+  $('#days').innerHTML=DAYN.map((n,i)=>`<button type="button" data-day="${i}" aria-pressed="${i===day}" class="${SCHEDULE[p.days][i]?'tr':''} ${i===todayIdx()?'today':''}" aria-label="${DAYL[i]}${SCHEDULE[p.days][i]?', workout':''}">${n}<i></i></button>`).join('');
+  const [m1,m2]=dayMeals(day,p,S.swaps,T);
+  const tot=k=>m1.t[k]+m2.t[k];
+  const totals=`<article class="card"><div class="head"><div><span class="eyebrow">${DAYL[day]}${day===todayIdx()?' · today':''}</span><h3>What the two meals add up to</h3></div></div>
+    <div class="bars">${bar('Calories',Math.round(tot('kcal')/10)*10,T.kcal,' kcal')}${bar('Protein',Math.round(tot('p')),T.protein,' g')}${bar('Fibre',Math.round(tot('fb')),T.fibre,' g')}${bar('Vegetables',Math.round(tot('veg')*2)/2,5,' serves',1)}</div>
+    <p class="small muted">Drink about ${num(T.water,1)} litres of water across the day. A serve of vegetables is 75 g.</p></article>`;
+  const tc=trainCard(T,day);
+  const am=p.train==='am';
+  $('#col-a').innerHTML=(am?tc:'')+mealCard(m1,1,day)+(am?'':totals);
+  $('#col-b').innerHTML=(am?'':tc)+mealCard(m2,2,day)+(am?totals:'');
+}
+
+function renderResults(T){
+  const p=S.profile;
+  const wc=T.whtr<.5?'good':T.whtr<.6?'warn':'crit';
+  const wv={good:'Under half your height. Healthy range.',warn:'Over half your height. Raised health risk.',crit:'Well over half your height. High health risk.'}[wc];
+  const pos=clamp((T.whtr-.4)/.3*100,1,99);
+  const bmiTxt=T.bmi<18.5?'under the healthy range':T.bmi<25?'in the healthy range':T.bmi<30?'above the healthy range':'well above the healthy range';
+  const week=[...Array(7)].map((_,d)=>dayMeals(d,p,S.swaps,T));
+  const flat=week.flat(),avg=k=>flat.reduce((a,b)=>a+b.t[k],0)/7;
+  const count=fn=>flat.filter(fn).length;
+  const fish=count(b=>b.items.some(i=>['salmon','smsalmon','barra','prawns','tuna'].includes(i.key))),leg=count(b=>b.items.some(i=>FOODS[i.key].leg)),red=count(b=>b.meal.tags.includes('redmeat')),
+    cal=count(b=>b.items.some(i=>['yoghurt','cottage','feta','tofu'].includes(i.key)));
+  const notes=[];
+  if(T.mode==='maintain')notes.push('Your weight is under the healthy range for your height, so calories are set to hold your weight, not lower it.');
+  if(T.mode==='gentle')notes.push('You are already lean, so the calorie cut is capped at 10%. The aim shifts to building muscle.');
+  if(T.atFloor)notes.push(`Calories are held at ${num(T.kcal)} kcal. Below that, two meals cannot reliably carry the protein, vitamins and minerals you need.`);
+  if(p.age>=50)notes.push('Protein is set at 2.0 g per kg because muscle is harder to keep after 50. Strength work matters more than cardio for you.');
+  if(T.lowImpact)notes.push('The conditioning circuit uses low-impact moves with no jumping, to look after your knees and ankles.');
+  if(p.sex==='f'&&p.age<50)notes.push('Iron: keep the red meat, lentil, bean and spinach meals in your week.');
+  if(p.sex==='f'&&p.age>=50)notes.push('Calcium needs rise after 50. Keep a yoghurt, cottage cheese or tofu meal in most days.');
+  if(T.refW<p.weight)notes.push(`Protein is worked out on ${num(T.refW)} kg, a leaner reference weight for your height, so the target stays realistic.`);
+  $('#results').innerHTML=`
+  <article class="card"><h2>Your waist</h2>
+    <p><span class="verdict ${wc}">${wv}</span></p>
+    <div><div class="scale"><i style="left:${pos}%"></i></div><div class="scalelab"><span>0.40</span><span>0.50</span><span>0.60</span><span>0.70</span></div></div>
+    <ul class="rows"><li><span>Waist ÷ height</span><span>${num(T.whtr,2)}</span></li><li><span>Waist to aim for<small>half your height</small></span><span>under ${T.waistGoal} cm</span></li>
+    <li><span>BMI<small>${bmiTxt}</small></span><span>${num(T.bmi,1)}</span></li><li><span>Healthy weight for your height</span><span>${num(T.wLow)} to ${num(T.wHigh)} kg</span></li></ul>
+    <p class="small muted">Waist tells you more than weight alone, because it tracks fat around the organs. For ${p.sex==='m'?'men':'women'}, risk rises above ${T.waistRisk[0]} cm and rises sharply above ${T.waistRisk[1]} cm.</p></article>
+  <article class="card"><h2>Your daily targets</h2>
+    <ul class="rows"><li><span>You burn at rest</span><span>${num(T.bmr)} kcal</span></li><li><span>You burn in a normal day</span><span>${num(T.tdee)} kcal</span></li>
+    <li><span><b>Eat</b><small>${Math.round(T.deficit*100)}% under what you burn · ${num(Math.round(T.kcal*4.184/10)*10)} kJ</small></span><span><b>${num(T.kcal)} kcal</b></span></li>
+    <li><span>Protein<small>${num(T.perKg,1)} g per kg</small></span><span>${T.protein} g</span></li><li><span>Carbohydrate</span><span>${T.carbs} g</span></li><li><span>Fat</span><span>${T.fat} g</span></li>
+    <li><span>Fibre</span><span>${T.fibre} g</span></li><li><span>Water</span><span>${num(T.water,1)} L</span></li></ul>
+    ${notes.length?`<ul class="notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`:''}
+    <details><summary>How this is worked out</summary><p>Resting burn uses the Mifflin-St Jeor formula from your sex, age, height and weight. That is multiplied by your activity level to get a normal day, then cut by the pace you chose, never below ${num(T.floor)} kcal. Protein is set high to protect muscle while you lose fat, and split evenly across the two meals. Each recipe is then re-portioned to hit your numbers.</p></details></article>
+  <article class="card"><h2>What your week covers</h2>
+    <ul class="rows"><li><span>Fish and seafood meals<small>aim for 2 or more, for omega-3</small></span><span>${fish}</span></li><li><span>Bean, lentil and chickpea meals<small>fibre, iron, folate</small></span><span>${leg}</span></li>
+    <li><span>Dairy or tofu meals<small>calcium</small></span><span>${cal}</span></li><li><span>Red meat meals<small>iron, zinc, B12; keep to 4 or fewer</small></span><span>${red}</span></li>
+    <li><span>Vegetables a day<small>aim for 5 serves</small></span><span>${num(avg('veg'),1)} serves</span></li><li><span>Fruit a day<small>aim for 2 serves</small></span><span>${num(avg('fruit'),1)} serves</span></li><li><span>Fibre a day</span><span>${Math.round(avg('fb'))} g</span></li></ul>
+    <p class="small muted">Vitamin D comes from sun, not food: ten minutes outside on your walk covers most people.</p></article>`;
+}
+
+function renderShop(T){
+  const list=shoppingList(S.profile,S.swaps,T),order=['Meat and fish','Dairy and eggs','Fruit and veg','Pantry and tins'];
+  $('#shop').innerHTML=order.filter(s=>list[s]).map(s=>`<article class="card"><h3>${s}</h3><ul class="rows">${list[s].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<li><span>${i.name}</span><span>${i.amt}</span></li>`).join('')}</ul></article>`).join('')+
+    `<article class="card"><h3>Flavour, next to no calories</h3><p class="small">Olive oil, garlic, ginger, lemons, soy sauce, mustard, chilli flakes, cumin, smoked paprika, dried oregano, curry powder, turmeric, fresh parsley and mint, salt and pepper.</p></article>`;
+  return order.filter(s=>list[s]).map(s=>s.toUpperCase()+'\n'+list[s].map(i=>'- '+i.name+': '+i.amt).join('\n')).join('\n\n');
+}
+
+function renderProgress(T){
+  const log=[...S.log].sort((a,b)=>a.d<b.d?-1:1);
+  let chart;
+  if(log.length<2)chart=`<p class="muted">Your weight line appears here after two weigh-ins. At your targets, expect about ${num(T.loss,1)} kg a week.</p>`;
+  else{
+    const W=600,H=200,l=44,r=16,t=16,b=28,ws=log.map(e=>e.w),lo=Math.floor(Math.min(...ws)-1),hi=Math.ceil(Math.max(...ws)+1);
+    const t0=Date.parse(log[0].d),t1=Date.parse(log[log.length-1].d)||t0+1;
+    const x=e=>l+(Date.parse(e.d)-t0)/Math.max(1,t1-t0)*(W-l-r),y=w=>t+(hi-w)/(hi-lo)*(H-t-b);
+    const pts=log.map(e=>x(e).toFixed(1)+','+y(e.w).toFixed(1)).join(' '),last=log[log.length-1];
+    const fmt=d=>new Date(d+'T00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+    chart=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight over time">
+      ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${num(v,v%1?1:0)}</text>`).join('')}
+      <polygon points="${l},${H-b} ${pts} ${x(last).toFixed(1)},${H-b}" fill="var(--accent)" opacity=".12"/>
+      <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${log.map(e=>`<circle cx="${x(e)}" cy="${y(e.w)}" r="3" fill="var(--accent)"/>`).join('')}
+      <circle cx="${x(last)}" cy="${y(last.w)}" r="6" fill="var(--sun)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="${l}" y="${H-8}">${fmt(log[0].d)}</text><text x="${W-r}" y="${H-8}" text-anchor="end">${fmt(last.d)}</text></svg>`;
+  }
+  const first=log[0],last=log[log.length-1];
+  const dw=log.length>1?last.w-first.w:0,wl=log.filter(e=>e.waist),dwa=wl.length>1?wl[wl.length-1].waist-wl[0].waist:null;
+  const sign=v=>(v>0?'+':v<0?'−':'')+num(Math.abs(v),1);
+  $('#prog').innerHTML=`<article class="card"><h2>Weight, kg</h2>${chart}
+    ${log.length>1?`<div class="chips"><span class="chip p">${sign(dw)} kg since you started</span>${dwa!==null?`<span class="chip">${sign(dwa)} cm off the waist</span>`:''}</div>`:''}</article>
+    ${log.length?`<article class="card"><h3>Weigh-ins</h3><ul class="rows">${[...log].reverse().map(e=>`<li><span>${new Date(e.d+'T00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><span>${num(e.w,1)} kg${e.waist?' · '+num(e.waist,1)+' cm':''}<button class="del" type="button" data-del="${e.d}">Remove</button></span></li>`).join('')}</ul></article>`:''}`;
+}
+
+let shopText='';
+function render(){
+  const T=targets(S.profile);
+  renderClock();renderTiles(T);renderPlan(T);renderResults(T);shopText=renderShop(T);renderProgress(T);
+}
+function route(){
+  const v=['plan','numbers','shopping','progress'].includes(location.hash.slice(1))?location.hash.slice(1):'plan';
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('.tabs a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+}
+
+// form
+function fillForm(){
+  const p=S.profile;
+  $('#avoid').innerHTML=AVOID.map(([k,l])=>`<label><input type="checkbox" value="${k}" id="av-${k}" ${p.avoid.includes(k)?'checked':''}><span>${l}</span></label>`).join('');
+  ['age','height','weight','waist'].forEach(k=>$('#'+k).value=p[k]);
+  $('#activity').value=String(p.activity);$('#pace').value=p.pace;
+  $('#sex-'+p.sex).checked=true;$('#lv-'+p.level).checked=true;$('#d-'+p.days).checked=true;$('#t-'+p.train).checked=true;
+}
+const LIMITS={age:[18,90,'Age must be between 18 and 90. This plan is not suitable for under-18s.'],height:[130,220,'Height must be between 130 and 220 cm.'],weight:[40,250,'Weight must be between 40 and 250 kg.'],waist:[50,200,'Waist must be between 50 and 200 cm.']};
+$('#form').addEventListener('input',()=>{
+  const p={...S.profile},f=$('#form');let err='';
+  for(const k in LIMITS){const v=parseFloat($('#'+k).value),[a,b,msg]=LIMITS[k];if(isNaN(v)||v<a||v>b){err=err||msg}else p[k]=v}
+  p.sex=f.sex.value;p.level=+f.level.value;p.days=+f.days.value;p.train=f.train.value;p.activity=+$('#activity').value;p.pace=$('#pace').value;
+  p.avoid=[...document.querySelectorAll('#avoid input:checked')].map(i=>i.value);
+  $('#err').textContent=err;$('#err').hidden=!err;
+  S.profile=p;S.own=true;save();render();
+});
+$('#form').addEventListener('submit',e=>e.preventDefault());
+
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-day]');if(d){day=+d.dataset.day;render();return}
+  const s=e.target.closest('[data-swap]');if(s){const k=day+'-'+s.dataset.swap;S.swaps[k]=(S.swaps[k]||0)+1;save();render();return}
+  const del=e.target.closest('[data-del]');if(del){S.log=S.log.filter(x=>x.d!==del.dataset.del);save();render();return}
+});
+document.addEventListener('change',e=>{
+  const k=e.target.dataset&&e.target.dataset.done;if(!k)return;
+  const dk=dateFor(day);S.done[dk]={...(S.done[dk]||{}),[k]:e.target.checked};
+  const keep=Object.keys(S.done).sort().slice(-28);S.done=Object.fromEntries(keep.map(x=>[x,S.done[x]]));save();
+});
+$('#copy').addEventListener('click',async()=>{
+  const b=$('#copy');try{await navigator.clipboard.writeText(shopText);b.textContent='Copied'}catch(e){b.textContent='Copy blocked: select the list instead'}
+  setTimeout(()=>b.textContent='Copy list',2500);
+});
+$('#l-date').value=iso(new Date());
+$('#logform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const d=$('#l-date').value,w=parseFloat($('#l-weight').value),wa=parseFloat($('#l-waist').value),er=$('#logerr');
+  let msg='';
+  if(!d)msg='Pick a date.';else if(isNaN(w)||w<40||w>250)msg='Enter a weight between 40 and 250 kg.';else if(!isNaN(wa)&&(wa<50||wa>200))msg='Waist must be between 50 and 200 cm, or leave it empty.';
+  er.textContent=msg;er.hidden=!msg;if(msg)return;
+  S.log=S.log.filter(x=>x.d!==d);S.log.push({d,w,...(isNaN(wa)?{}:{waist:wa})});
+  const latest=[...S.log].sort((a,b)=>a.d<b.d?1:-1)[0];
+  S.profile.weight=latest.w;if(latest.waist)S.profile.waist=latest.waist;S.own=true;
+  save();$('#l-weight').value='';$('#l-waist').value='';fillForm();render();
+});
+window.addEventListener('hashchange',route);
+fillForm();render();route();
+setInterval(renderClock,60000);
+</script>
+</body>
+</html>
