@@ -405,6 +405,28 @@ function targets(pr){
     wLow:18.5*m*m,wHigh:25*m*m,lowImpact,waistRisk:pr.sex==='m'?[94,102]:[80,88]};
 }
 
+// Largest sensible single portion, grams. Calories cut here move into the meal's fats.
+const MAX={potato:450,sweetpotato:400,chickpeas:300,lentils:300,blackbeans:300,brownrice:350,pasta:350,quinoa:350,bread:160,wrap:135,oats:90,
+ chicken:320,beefmince:320,turkeymince:320,rump:320,lamb:300,pork:300,salmon:280,smsalmon:200,barra:320,prawns:300,tuna:250,eggs:208,yoghurt:450,cottage:400,tofu:400,whey:45,
+ oil:20,avocado:100,almonds:40,feta:60};
+function capPortions(items){
+  let lost=0;
+  for(const it of items){const mx=MAX[it.key];if(mx&&it.g>mx){lost+=kcal100(FOODS[it.key])*(it.g-mx)/100;it.g=mx}}
+  for(const k of ['oil','avocado','almonds']){
+    if(lost<20)break;
+    let it=items.find(i=>i.key===k);
+    if(!it){if(k!=='almonds')continue;it={key:'almonds',role:'e',g:0};items.push(it)}
+    const per=kcal100(FOODS[k])/100,room=MAX[k]-it.g;if(room<=0)continue;
+    const add=Math.min(room,lost/per);it.g=roundAmount(k,it.g+add);lost-=add*per;
+  }
+  // Still short? Let the protein foods grow toward their own caps.
+  for(const it of items.filter(i=>i.role==='p')){
+    if(lost<20)break;
+    const mx=MAX[it.key];if(!mx||it.g>=mx)continue;
+    const per=kcal100(FOODS[it.key])/100,add=Math.min(mx-it.g,lost/per);it.g=roundAmount(it.key,it.g+add);lost-=add*per;
+  }
+  return items;
+}
 function roundAmount(key,g){
   const f=FOODS[key];
   if(f.u)return Math.max(1,Math.round(g/f.u))*f.u;
@@ -418,7 +440,7 @@ function buildMeal(meal,kT,pT){
   let sp=clamp((rp*E.k-E.p*rk)/det,.5,2.6);
   let se=clamp((rk-sp*P.k)/E.k,.15,3);
   sp=clamp((rk-se*E.k)/P.k,sp*.85,sp*1.15);
-  const items=meal.items.map(([k,g,role])=>({key:k,role,g:role==='v'?g:roundAmount(k,g*(role==='p'?sp:se))}));
+  const items=capPortions(meal.items.map(([k,g,role])=>({key:k,role,g:role==='v'?g:roundAmount(k,g*(role==='p'?sp:se))})));
   const t={kcal:0,p:0,c:0,f:0,fb:0,veg:0,fruit:0};
   for(const it of items){const f=FOODS[it.key],x=it.g/100;t.kcal+=kcal100(f)*x;t.p+=f.p*x;t.c+=f.c*x;t.f+=f.f*x;t.fb+=f.fb*x;
     if(it.role==='v'){if(f.fruit)t.fruit+=it.g/150;else t.veg+=it.g/75;}}
